@@ -1,0 +1,60 @@
+name: Android APK Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Normalize Android project structure
+        shell: bash
+        run: |
+          mkdir -p app/src/main/java/com/aml435373
+          mkdir -p app/src/main/res
+
+          if [ -f "AndroidManifest.xml" ] && [ ! -f "app/src/main/AndroidManifest.xml" ]; then
+            mv AndroidManifest.xml app/src/main/AndroidManifest.xml
+          fi
+
+          if [ -d "res" ] && [ ! -d "app/src/main/res/values" ]; then
+            cp -r res/* app/src/main/res/
+          fi
+
+          for f in *.kt; do
+            if [ -f "$f" ]; then
+              mv "$f" "app/src/main/java/com/aml435373/$f"
+            fi
+          done
+
+          if [ -f "build.gradle" ] && [ ! -f "app/build.gradle" ]; then
+            :
+          fi
+
+      - name: Assemble Debug APK
+        run: gradle :app:assembleDebug --stacktrace
+
+      - name: Upload Debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AML435373-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
